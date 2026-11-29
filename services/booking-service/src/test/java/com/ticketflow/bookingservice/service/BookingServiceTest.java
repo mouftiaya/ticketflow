@@ -13,6 +13,8 @@ import com.ticketflow.bookingservice.exceptions.ResourceNotFoundException;
 import com.ticketflow.bookingservice.exceptions.UpstreamUnavailableException;
 import feign.FeignException;
 import feign.Request;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
+import io.github.resilience4j.circuitbreaker.CircuitBreaker;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
@@ -67,6 +69,15 @@ class BookingServiceTest {
     void createThrowsUnavailableWhenEventServiceFails() {
         when(eventClient.getById(1L))
                 .thenThrow(new FeignException.ServiceUnavailable("down", request(), null, null));
+
+        assertThatThrownBy(() -> service.create(new BookingRequest(7L, 1L, 1)))
+                .isInstanceOf(UpstreamUnavailableException.class);
+    }
+
+    @Test
+    void createThrowsUnavailableWhenCircuitIsOpen() {
+        when(eventClient.getById(1L)).thenThrow(
+                CallNotPermittedException.createCallNotPermittedException(CircuitBreaker.ofDefaults("event-service")));
 
         assertThatThrownBy(() -> service.create(new BookingRequest(7L, 1L, 1)))
                 .isInstanceOf(UpstreamUnavailableException.class);

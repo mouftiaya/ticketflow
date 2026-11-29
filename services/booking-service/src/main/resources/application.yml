@@ -13,6 +13,23 @@ spring:
             read-timeout: 3000
             # Pas de logs de corps de requête ou de réponse
             logger-level: basic
+      # The Feign client of event-service goes through a Resilience4j circuit breaker.
+      # group.enabled = ONE circuit for the whole client, not one per method.
+      # The thresholds are in ticketflow.resilience.event-service.* (see EventServiceResilienceProperties).
+      circuitbreaker:
+        enabled: true
+        group:
+          enabled: true
+
+ticketflow:
+  resilience:
+    event-service:
+      sliding-window-size: 10
+      minimum-number-of-calls: 5
+      failure-rate-threshold: 50
+      wait-in-open-state: 10s
+      permitted-calls-in-half-open-state: 3
+      time-limit: 4s
 
 eureka:
   client:

@@ -8,6 +8,7 @@ import com.ticketflow.bookingservice.exceptions.BookingRuleException;
 import com.ticketflow.bookingservice.exceptions.ResourceNotFoundException;
 import com.ticketflow.bookingservice.exceptions.UpstreamUnavailableException;
 import feign.FeignException;
+import io.github.resilience4j.circuitbreaker.CallNotPermittedException;
 import java.util.UUID;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -37,12 +38,16 @@ public class BookingService {
     }
 
     // Synchronous GET: a remote 404 stays a 404, any other failure becomes a 503.
-    // A remote error is never turned into a success, and there is no automatic retry.
+    // A remote error is never turned into a success, there is no fallback and no automatic retry.
+    // When the circuit is open the call is rejected without any network call (CallNotPermittedException).
     private EventView fetchEvent(Long eventId) {
         try {
             return eventClient.getById(eventId);
         } catch (FeignException.NotFound e) {
             throw new ResourceNotFoundException("Event " + eventId + " not found");
+        } catch (CallNotPermittedException e) {
+            log.warn("Circuit breaker is open: call to event-service rejected");
+            throw new UpstreamUnavailableException("event-service is unavailable", e);
         } catch (FeignException e) {
             log.warn("Call to event-service failed: status {}", e.status());
             throw new UpstreamUnavailableException("event-service is unavailable", e);
