@@ -1,0 +1,26 @@
+server:
+  port: 8083
+
+spring:
+  application:
+    name: booking-service
+  cloud:
+    openfeign:
+      client:
+        config:
+          event-service:
+            connect-timeout: 2000
+            read-timeout: 3000
+            # Pas de logs de corps de requête ou de réponse
+            logger-level: basic
+
+eureka:
+  client:
+    service-url:
+      defaultZone: http://localhost:8761/eureka/
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info
